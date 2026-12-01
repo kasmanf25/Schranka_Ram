@@ -9,6 +9,7 @@ class RAMClipboard:
         self.last_activity = time.time()
         self.timeout = 60
         self.closed = False
+        self.clipboard_text = None
 
         root.title("RAM Clipboard - Secure")
         root.geometry("650x470")
@@ -49,7 +50,7 @@ class RAMClipboard:
         buttons = tk.Frame(root, bg="#151922")
         buttons.pack()
 
-        self.button(buttons, "ULOŽIT", self.save, "#087f65", 0)
+        self.button(buttons, "KOPÍROVAT", self.save, "#087f65", 0)
         self.button(buttons, "VLOŽIT", self.paste, "#315b91", 1)
         self.button(buttons, "VYMAZAT", self.clear, "#a83245", 2)
 
@@ -72,7 +73,7 @@ class RAMClipboard:
 
         root.protocol("WM_DELETE_WINDOW", self.close)
 
-        self.editor.bind("<Control-c>", lambda event: "break")
+        self.editor.bind("<Control-c>", self.copy_selection)
         self.editor.bind("<Control-v>", lambda event: "break")
         self.editor.bind("<Control-x>", lambda event: "break")
         self.editor.bind("<KeyPress>", self.record_activity)
@@ -102,7 +103,38 @@ class RAMClipboard:
     def save(self):
         self.memory = self.editor.get("1.0", "end-1c")
         self.last_activity = time.time()
-        self.status.config(text="● Data bezpečně uložena v RAM")
+        if self.copy_to_clipboard(self.memory):
+            self.status.config(text="● Text uložen v RAM a zkopírován do schránky")
+        elif not self.memory:
+            self.status.config(text="● Není co kopírovat")
+
+    def copy_selection(self, _event=None):
+        try:
+            text = self.editor.get("sel.first", "sel.last")
+        except tk.TclError:
+            self.status.config(text="● Nejprve vyber text ke kopírování")
+            return "break"
+
+        if self.copy_to_clipboard(text):
+            self.status.config(text="● Výběr zkopírován do schránky")
+        return "break"
+
+    def copy_to_clipboard(self, text):
+        if not text:
+            return False
+
+        self.clipboard_text = None
+        try:
+            self.root.clipboard_clear()
+            self.root.clipboard_append(text)
+            self.root.update()
+        except tk.TclError as error:
+            self.status.config(text=f"● Kopírování selhalo: {error}")
+            return False
+
+        self.clipboard_text = text
+        self.last_activity = time.time()
+        return True
 
     def paste(self):
         if self.memory:
@@ -113,11 +145,37 @@ class RAMClipboard:
         else:
             self.status.config(text="● RAM je prázdná")
 
-    def clear(self):
+    def clear_system_clipboard(self):
+        if self.clipboard_text is None:
+            return True
+
+        try:
+            current_text = self.root.clipboard_get()
+        except tk.TclError:
+            self.clipboard_text = None
+            return True
+
+        if current_text != self.clipboard_text:
+            self.clipboard_text = None
+            return True
+
+        try:
+            self.root.clipboard_clear()
+            self.root.update()
+        except tk.TclError as error:
+            self.status.config(text=f"● Schránku se nepodařilo vymazat: {error}")
+            return False
+
+        self.clipboard_text = None
+        return True
+
+    def clear(self, success_message="● RAM byla vymazána"):
+        clipboard_cleared = self.clear_system_clipboard()
         self.memory = ""
         self.editor.delete("1.0", "end")
         self.last_activity = time.time()
-        self.status.config(text="● RAM byla vymazána")
+        if clipboard_cleared:
+            self.status.config(text=success_message)
 
     def check_timeout(self):
         if self.closed:
@@ -126,17 +184,17 @@ class RAMClipboard:
         remaining = self.timeout - (time.time() - self.last_activity)
 
         if remaining <= 0 and (
-            self.memory or self.editor.get("1.0", "end-1c")
+            self.memory
+            or self.editor.get("1.0", "end-1c")
+            or self.clipboard_text
         ):
-            self.clear()
-            self.status.config(text="● Automatické vymazání provedeno")
+            self.clear("● Automatické vymazání provedeno")
 
         self.root.after(1000, self.check_timeout)
 
     def close(self):
         self.closed = True
-        self.memory = ""
-        self.editor.delete("1.0", "end")
+        self.clear("● RAM byla vymazána")
         self.root.destroy()
 
 

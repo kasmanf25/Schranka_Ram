@@ -1,6 +1,7 @@
 # Schránka_Ram
 
-Jednoduchá desktopová aplikace pro dočasné uložení textu v paměti RAM.
+Jednoduchá desktopová aplikace pro dočasné uložení textu v paměti RAM a jeho
+zkopírování do systémové schránky pro vložení do jiné aplikace.
 
 ## Windows
 
