@@ -140,7 +140,11 @@ class RAMClipboard:
         self.root.destroy()
 
 
-if __name__ == "__main__":
+def main():
     root = tk.Tk()
-    app = RAMClipboard(root)
+    RAMClipboard(root)
     root.mainloop()
+
+
+if __name__ == "__main__":
+    main()
